@@ -24,6 +24,12 @@ public class PurPurchaseOrderController {
         return ResponseEntity.status(HttpStatus.CREATED).body(resp);
     }
 
+    @PostMapping("/{id}/convert-to-bill")
+    public ResponseEntity<PurPurchaseOrderResponse> convertToBill(@PathVariable Long id) {
+        PurPurchaseOrderResponse resp = service.convertToBill(id);
+        return ResponseEntity.ok(resp);
+    }
+
     @GetMapping
     public ResponseEntity<Page<PurPurchaseOrderResponse>> list(
             @RequestParam(defaultValue = "0") int page,

@@ -182,6 +182,24 @@ public class PurPurchaseOrderService {
         return toResponse(updated);
     }
 
+    // inside PurPurchaseOrderService class (add near other public methods)
+    @Transactional
+    public PurPurchaseOrderResponse convertToBill(Long id) {
+        Tenant t = currentTenant();
+        PurPurchaseOrder po = repo.findByIdAndTenantId(id, t.getId())
+                .orElseThrow(() -> new EntityNotFoundException("Purchase order not found: " + id));
+
+        // simple behavior: set status to Billed (or "Billed" + timestamp) and save.
+        po.setStatus("Billed");
+
+        // If you later want to mark amounts or create invoice entity, add that logic
+        // here.
+        computeTotals(po); // ensure totals are up to date (optional)
+        PurPurchaseOrder saved = repo.save(po);
+
+        return toResponse(saved);
+    }
+
     public void delete(Long id) {
         Tenant t = currentTenant();
         PurPurchaseOrder po = repo.findByIdAndTenantId(id, t.getId())

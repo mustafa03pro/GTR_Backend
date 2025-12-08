@@ -1,9 +1,5 @@
 package com.example.multi_tanent.purchases.entity;
 
-
-
-
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -32,14 +28,17 @@ import com.example.multi_tanent.production.entity.ProTax;
 import com.example.multi_tanent.production.entity.ProUnit;
 
 /**
- * One line on the purchase order (Item & Description, quantity, rate, tax, amount).
+ * One line on the purchase order (Item & Description, quantity, rate, tax,
+ * amount).
  */
 @Entity
 @Setter
-@Getter@NoArgsConstructor
-@AllArgsConstructor@Builder
-@Table(name = "pur_purchase_order_item",
-       uniqueConstraints = @UniqueConstraint(columnNames = {"purchase_order_id", "line_number"}))
+@Getter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+@Table(name = "pur_purchase_order_item", uniqueConstraints = @UniqueConstraint(columnNames = { "purchase_order_id",
+        "line_number" }))
 public class PurPurchaseOrderItem {
 
     @Id
@@ -109,14 +108,20 @@ public class PurPurchaseOrderItem {
     @Column(name = "line_discount", precision = 19, scale = 4)
     private BigDecimal lineDiscount = BigDecimal.ZERO;
 
+    @Column(name = "received_quantity", precision = 19, scale = 6)
+    private BigDecimal receivedQuantity = BigDecimal.ZERO;
+
     // getters / setters omitted for brevity - generate in your IDE
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof PurPurchaseOrderItem)) return false;
+        if (this == o)
+            return true;
+        if (!(o instanceof PurPurchaseOrderItem))
+            return false;
         PurPurchaseOrderItem that = (PurPurchaseOrderItem) o;
         return id != null && id.equals(that.id);
     }
+
     @Override
     public int hashCode() {
         return Objects.hashCode(id);

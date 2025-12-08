@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/production/subcategories")
+@RequestMapping("/api/production/sub-categories")
 @PreAuthorize("isAuthenticated()")
 @RequiredArgsConstructor
 public class ProSubCategoryController {
@@ -31,7 +31,8 @@ public class ProSubCategoryController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ProSubCategoryResponse> update(@PathVariable Long id, @Valid @RequestBody ProSubCategoryRequest request) {
+    public ResponseEntity<ProSubCategoryResponse> update(@PathVariable Long id,
+            @Valid @RequestBody ProSubCategoryRequest request) {
         return ResponseEntity.ok(service.update(id, request));
     }
 
