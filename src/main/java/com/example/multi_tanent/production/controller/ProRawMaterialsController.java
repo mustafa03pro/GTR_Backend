@@ -35,6 +35,15 @@ public class ProRawMaterialsController {
         return ResponseEntity.ok(service.getAll(pageable));
     }
 
+    @GetMapping("/list")
+    public ResponseEntity<List<ProRawMaterialsResponse>> getAllList(
+            @RequestParam(required = false) Long subCategoryId) {
+        if (subCategoryId != null) {
+            return ResponseEntity.ok(service.getAllBySubCategoryId(subCategoryId));
+        }
+        return ResponseEntity.ok(service.getAllList());
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<ProRawMaterialsResponse> getById(@PathVariable Long id) {
         return ResponseEntity.ok(service.getById(id));
@@ -46,7 +55,8 @@ public class ProRawMaterialsController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ProRawMaterialsResponse> update(@PathVariable Long id, @Valid @RequestBody ProRawMaterialsRequest request) {
+    public ResponseEntity<ProRawMaterialsResponse> update(@PathVariable Long id,
+            @Valid @RequestBody ProRawMaterialsRequest request) {
         return ResponseEntity.ok(service.update(id, request));
     }
 
@@ -69,7 +79,8 @@ public class ProRawMaterialsController {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errors);
             }
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Failed to process file: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Failed to process file: " + e.getMessage());
         }
     }
 

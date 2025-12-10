@@ -180,4 +180,35 @@ public class FileStorageService {
         // "tenant1/barcodes/file.png"
         return fullUrl.substring(fullUrl.indexOf("/uploads/") + "/uploads/".length());
     }
+
+    // inside FileStorageService class
+
+    /**
+     * Build public URL for a stored relative path.
+     * Example returned value:
+     * http://localhost:8080/uploads/{tenantId}/purchase_orders/123/file.png
+     */
+    public String buildPublicUrl(String relativePath) {
+        String tenantId = TenantContext.getTenantId();
+        if (tenantId == null || tenantId.isBlank()) {
+            tenantId = "unknown";
+        }
+        // ensure forward slashes
+        String cleanRelative = relativePath == null ? "" : relativePath.replace("\\", "/");
+        return ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/uploads/")
+                .path(tenantId + "/")
+                .path(cleanRelative)
+                .build()
+                .toUriString();
+    }
+
+    public Path resolveAbsolutePath(String relativePath) {
+        String tenantId = TenantContext.getTenantId();
+        Path base = this.fileStorageLocation;
+        if (tenantId != null && !tenantId.isBlank())
+            base = base.resolve(tenantId);
+        return base.resolve(relativePath).normalize();
+    }
+
 }

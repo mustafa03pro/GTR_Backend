@@ -31,7 +31,8 @@ public class ProCategoryController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ProCategoryResponse> update(@PathVariable Long id, @Valid @RequestBody ProCategoryRequest request) {
+    public ResponseEntity<ProCategoryResponse> update(@PathVariable Long id,
+            @Valid @RequestBody ProCategoryRequest request) {
         return ResponseEntity.ok(service.update(id, request));
     }
 

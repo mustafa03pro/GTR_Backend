@@ -38,13 +38,16 @@ public class ProSubCategoryService {
     public ProSubCategoryResponse create(ProSubCategoryRequest request) {
         Tenant tenant = getCurrentTenant();
         ProCategory parentCategory = categoryRepository.findByTenantIdAndId(tenant.getId(), request.getCategoryId())
-                .orElseThrow(() -> new EntityNotFoundException("Parent category not found with id: " + request.getCategoryId()));
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "Parent category not found with id: " + request.getCategoryId()));
 
         if (subCategoryRepository.existsByCategoryIdAndNameIgnoreCase(parentCategory.getId(), request.getName())) {
-            throw new IllegalArgumentException("Sub-category with name '" + request.getName() + "' already exists in this category.");
+            throw new IllegalArgumentException(
+                    "Sub-category with name '" + request.getName() + "' already exists in this category.");
         }
         if (subCategoryRepository.existsByCategoryIdAndCodeIgnoreCase(parentCategory.getId(), request.getCode())) {
-            throw new IllegalArgumentException("Sub-category with code '" + request.getCode() + "' already exists in this category.");
+            throw new IllegalArgumentException(
+                    "Sub-category with code '" + request.getCode() + "' already exists in this category.");
         }
 
         ProSubCategory subCategory = new ProSubCategory();
@@ -61,13 +64,23 @@ public class ProSubCategoryService {
                 .collect(Collectors.toList());
     }
 
+    @Transactional(readOnly = true)
+    public List<ProSubCategoryResponse> getAll() {
+        Long tenantId = getCurrentTenant().getId();
+        return subCategoryRepository.findByTenantIdOrderByNameAsc(tenantId)
+                .stream()
+                .map(ProSubCategoryResponse::fromEntity)
+                .collect(Collectors.toList());
+    }
+
     public ProSubCategoryResponse update(Long id, ProSubCategoryRequest request) {
         Tenant tenant = getCurrentTenant();
         ProSubCategory subCategory = subCategoryRepository.findByTenantIdAndId(tenant.getId(), id)
                 .orElseThrow(() -> new EntityNotFoundException("Sub-category not found with id: " + id));
 
         ProCategory parentCategory = categoryRepository.findByTenantIdAndId(tenant.getId(), request.getCategoryId())
-                .orElseThrow(() -> new EntityNotFoundException("Parent category not found with id: " + request.getCategoryId()));
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "Parent category not found with id: " + request.getCategoryId()));
 
         mapRequestToEntity(request, subCategory, tenant, parentCategory);
         return ProSubCategoryResponse.fromEntity(subCategoryRepository.save(subCategory));
@@ -80,7 +93,8 @@ public class ProSubCategoryService {
         subCategoryRepository.deleteById(id);
     }
 
-    private void mapRequestToEntity(ProSubCategoryRequest request, ProSubCategory entity, Tenant tenant, ProCategory parentCategory) {
+    private void mapRequestToEntity(ProSubCategoryRequest request, ProSubCategory entity, Tenant tenant,
+            ProCategory parentCategory) {
         entity.setTenant(tenant);
         entity.setCategory(parentCategory);
         entity.setName(request.getName());
@@ -88,7 +102,8 @@ public class ProSubCategoryService {
 
         if (request.getLocationId() != null) {
             Location location = locationRepository.findById(request.getLocationId())
-                    .orElseThrow(() -> new EntityNotFoundException("Location not found with id: " + request.getLocationId()));
+                    .orElseThrow(() -> new EntityNotFoundException(
+                            "Location not found with id: " + request.getLocationId()));
             entity.setLocation(location);
         } else {
             entity.setLocation(null);
