@@ -101,8 +101,10 @@ public class SecurityConfig {
 
             // Sales Module Endpoints
             .requestMatchers("/api/sales/**").authenticated()
-            .requestMatchers("/api/sales/attachments/quotations/**").authenticated()
-            .requestMatchers("/api/purchase/**", "/api/purchases/**").hasAnyRole("SUPER_ADMIN", "PURCHASE_ADMIN")
+            .requestMatchers("/api/sales/attachments/quotations/**").permitAll()
+            .requestMatchers("/api/sales/attachments/rental_quotations/**").permitAll()
+            .requestMatchers("/api/sales/attachments/rental-quotations/**").permitAll()
+            .requestMatchers("/api/sales/attachments/view").permitAll()
 
             .anyRequest().authenticated() // Secure all other API endpoints by default
         )
