@@ -1,37 +1,49 @@
 package com.example.multi_tanent.sales.dto;
 
-import com.example.multi_tanent.sales.entity.SalesTermAndCondition;
-import com.example.multi_tanent.sales.enums.DocumentStatus;
-import com.example.multi_tanent.sales.enums.InvoiceType;
-import lombok.Builder;
+import com.example.multi_tanent.sales.enums.SalesStatus;
 import lombok.Data;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.List;
 
 @Data
-@Builder
 public class SalesInvoiceResponse {
     private Long id;
-    private String number;
-    private LocalDate date;
-    private LocalDate dueDate;
+    private String invoiceLedger;
+    private LocalDate invoiceDate;
     private Long customerId;
     private String customerName;
-    private String currency;
-    private DocumentStatus status;
-    private InvoiceType type;
-    private BigDecimal subtotal;
-    private BigDecimal taxTotal;
-    private BigDecimal grandTotal;
+    private String invoiceNumber;
+    private String reference;
+    private String orderNumber;
+    private LocalDate dueDate;
+    private LocalDate dateOfSupply;
+    private Long salespersonId;
+    private String salespersonName;
+
+    // New fields
+    private Boolean enableGrossNetWeight;
+    private String delayReason;
+    private BigDecimal amountReceived;
+    private BigDecimal balanceDue;
+
+    private BigDecimal subTotal;
+    private BigDecimal totalDiscount;
+    private BigDecimal grossTotal;
+    private BigDecimal totalTax;
+    private BigDecimal otherCharges;
+    private BigDecimal netTotal;
+
+    private List<SalesInvoiceItemResponse> items;
+    private List<String> attachments;
+
+    private String termsAndConditions;
     private String notes;
-    private Long sourceSalesOrderId;
-    private LocalDateTime createdAt;
-    private LocalDateTime updatedAt;
-    private Long version;
-    private SalesTermAndConditionResponse termAndCondition;
-    private List<SalesInvoiceLineResponse> lines;
-    private List<SalesAttachmentResponse> attachments;
+    private String template;
+    private String emailTo;
+
+    private SalesStatus status;
+    private String createdBy;
+    private String updatedBy;
 }

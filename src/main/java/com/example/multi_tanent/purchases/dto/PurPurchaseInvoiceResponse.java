@@ -7,7 +7,11 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class PurPurchaseInvoiceResponse {
     private Long id;
 
@@ -28,6 +32,10 @@ public class PurPurchaseInvoiceResponse {
     private BigDecimal totalTax;
     private BigDecimal otherCharges;
     private BigDecimal netTotal;
+    private BigDecimal paidAmount;
+    private BigDecimal balance;
+
+    private String template;
 
     private List<PurPurchaseInvoiceItemResponse> lines;
     private List<PurPurchaseInvoiceAttachmentResponse> attachments;

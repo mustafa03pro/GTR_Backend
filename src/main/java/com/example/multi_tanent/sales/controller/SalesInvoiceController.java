@@ -3,53 +3,74 @@ package com.example.multi_tanent.sales.controller;
 import com.example.multi_tanent.sales.dto.SalesInvoiceRequest;
 import com.example.multi_tanent.sales.dto.SalesInvoiceResponse;
 import com.example.multi_tanent.sales.service.SalesInvoiceService;
-import com.example.multi_tanent.sales.service.SalesOrderService;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/sales/invoices")
+@RequestMapping("/api/sales/sales-invoices")
 @RequiredArgsConstructor
 public class SalesInvoiceController {
 
-    private final SalesInvoiceService invoiceService;
-    private final SalesOrderService orderService;
+    private final SalesInvoiceService salesInvoiceService;
+    private final ObjectMapper objectMapper;
 
-    @PostMapping
-    public ResponseEntity<SalesInvoiceResponse> createInvoice(@RequestBody SalesInvoiceRequest request) {
-        return new ResponseEntity<>(invoiceService.create(request), HttpStatus.CREATED);
+    @PostMapping(consumes = { MediaType.MULTIPART_FORM_DATA_VALUE })
+    public ResponseEntity<SalesInvoiceResponse> createSalesInvoice(
+            @RequestPart("data") String data,
+            @RequestPart(value = "files", required = false) List<MultipartFile> files) throws JsonProcessingException {
+        SalesInvoiceRequest request = objectMapper.readValue(data, SalesInvoiceRequest.class);
+        return ResponseEntity.ok(salesInvoiceService.createSalesInvoice(request, files));
     }
 
-    @PostMapping("/from-order/{orderId}")
-    public ResponseEntity<SalesInvoiceResponse> createInvoiceFromOrder(@PathVariable Long orderId) {
-        SalesInvoiceResponse response = invoiceService.createFromOrder(orderId);
-        // Mark the original order as invoiced
-        orderService.markAsInvoiced(orderId);
-        return new ResponseEntity<>(response, HttpStatus.CREATED);
-    }
-
-    @GetMapping
-    public ResponseEntity<List<SalesInvoiceResponse>> getAllInvoices() {
-        return ResponseEntity.ok(invoiceService.getAll());
+    @PutMapping(value = "/{id}", consumes = { MediaType.MULTIPART_FORM_DATA_VALUE })
+    public ResponseEntity<SalesInvoiceResponse> updateSalesInvoice(
+            @PathVariable Long id,
+            @RequestPart("data") String data,
+            @RequestPart(value = "files", required = false) List<MultipartFile> files) throws JsonProcessingException {
+        SalesInvoiceRequest request = objectMapper.readValue(data, SalesInvoiceRequest.class);
+        return ResponseEntity.ok(salesInvoiceService.updateSalesInvoice(id, request, files));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<SalesInvoiceResponse> getInvoiceById(@PathVariable Long id) {
-        return ResponseEntity.ok(invoiceService.getById(id));
+    public ResponseEntity<SalesInvoiceResponse> getSalesInvoiceById(@PathVariable Long id) {
+        return ResponseEntity.ok(salesInvoiceService.getSalesInvoiceById(id));
     }
 
-    @PutMapping("/{id}")
-    public ResponseEntity<SalesInvoiceResponse> updateInvoice(@PathVariable Long id, @RequestBody SalesInvoiceRequest request) {
-        return ResponseEntity.ok(invoiceService.update(id, request));
+    @GetMapping
+    public ResponseEntity<Page<SalesInvoiceResponse>> getAllSalesInvoices(
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
+            @RequestParam(required = false) Long salespersonId,
+            Pageable pageable) {
+        return ResponseEntity
+                .ok(salesInvoiceService.getAllSalesInvoices(search, fromDate, toDate, salespersonId, pageable));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteInvoice(@PathVariable Long id) {
-        invoiceService.delete(id);
+    public ResponseEntity<Void> deleteSalesInvoice(@PathVariable Long id) {
+        salesInvoiceService.deleteSalesInvoice(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/pdf/{id}")
+    public ResponseEntity<byte[]> generatePdf(@PathVariable Long id) {
+        byte[] pdf = salesInvoiceService.generatePdf(id);
+        return ResponseEntity.ok()
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=sales_invoice_" + id + ".pdf")
+                .contentType(MediaType.APPLICATION_PDF)
+                .body(pdf);
     }
 }

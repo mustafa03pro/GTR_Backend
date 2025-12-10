@@ -1,22 +1,27 @@
 package com.example.multi_tanent.sales.dto;
 
-import com.example.multi_tanent.sales.enums.DocumentStatus;
-import lombok.Builder;
+import com.example.multi_tanent.sales.enums.SalesStatus;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
 @Data
-@Builder
 public class SalesOrderRequest {
-    private String number;
-    private LocalDate date;
+    private LocalDate salesOrderDate;
     private Long customerId;
-    private String currency;
-    private DocumentStatus status;
+    private String reference;
+    private String customerPoNo;
+    private LocalDate customerPoDate;
+    private Long salespersonId;
+    private String saleType;
+    private List<SalesOrderItemRequest> items;
+    private String termsAndConditions;
     private String notes;
-    private Long sourceQuotationId;
-    private List<SalesOrderLineRequest> lines;
-    private Long termAndConditionId;
+    private String emailTo;
+    private SalesStatus status;
+    private BigDecimal totalDiscount;
+    private BigDecimal otherCharges;
+    private String template;
 }

@@ -1,7 +1,5 @@
 package com.example.multi_tanent.purchases.entity;
 
-
-
 import com.example.multi_tanent.production.entity.ProCategory;
 import com.example.multi_tanent.production.entity.ProRawMaterials;
 import com.example.multi_tanent.production.entity.ProSubCategory;
@@ -29,10 +27,13 @@ import java.math.BigDecimal;
 import java.util.Objects;
 
 @Entity
-@Setter@Getter@NoArgsConstructor
-@AllArgsConstructor@Builder
-@Table(name = "purchase_invoice_item",
-       uniqueConstraints = @UniqueConstraint(columnNames = {"purchase_invoice_id", "line_number"}))
+@Setter
+@Getter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+@Table(name = "purchase_invoice_item", uniqueConstraints = @UniqueConstraint(columnNames = { "purchase_invoice_id",
+        "line_number" }))
 public class PurPurchaseInvoiceItem {
 
     @Id
@@ -94,21 +95,27 @@ public class PurPurchaseInvoiceItem {
     private BigDecimal taxPercent;
 
     /** Discount at line level (if the bill type uses item level discount) */
+    @Builder.Default
     @Column(name = "line_discount", precision = 19, scale = 4)
     private BigDecimal lineDiscount = BigDecimal.ZERO;
+
+    @Column(name = "discount_percent", precision = 7, scale = 4)
+    private BigDecimal discountPercent;
 
     // getters/setters omitted for brevity - generate in IDE
 
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof PurPurchaseInvoiceItem)) return false;
+        if (this == o)
+            return true;
+        if (!(o instanceof PurPurchaseInvoiceItem))
+            return false;
         PurPurchaseInvoiceItem that = (PurPurchaseInvoiceItem) o;
         return id != null && id.equals(that.id);
     }
+
     @Override
     public int hashCode() {
         return Objects.hashCode(id);
     }
 }
-

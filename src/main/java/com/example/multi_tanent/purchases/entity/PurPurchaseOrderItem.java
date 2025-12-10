@@ -108,6 +108,9 @@ public class PurPurchaseOrderItem {
     @Column(name = "line_discount", precision = 19, scale = 4)
     private BigDecimal lineDiscount = BigDecimal.ZERO;
 
+    @Column(name = "discount_percent", precision = 7, scale = 4)
+    private BigDecimal discountPercent;
+
     @Column(name = "received_quantity", precision = 19, scale = 6)
     private BigDecimal receivedQuantity = BigDecimal.ZERO;
 

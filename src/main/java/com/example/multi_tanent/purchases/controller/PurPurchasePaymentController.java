@@ -1,14 +1,14 @@
 package com.example.multi_tanent.purchases.controller;
 
-// package com.example.multi_tanent.purchases.controller;
-
 import com.example.multi_tanent.purchases.dto.*;
 import com.example.multi_tanent.purchases.service.PurPurchasePaymentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
 import org.springframework.http.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.bind.annotation.*;
 import jakarta.validation.Valid;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/purchases/payments")
@@ -18,9 +18,11 @@ public class PurPurchasePaymentController {
 
     private final PurPurchasePaymentService service;
 
-    @PostMapping
-    public ResponseEntity<PurPurchasePaymentResponse> create(@Valid @RequestBody PurPurchasePaymentRequest req) {
-        PurPurchasePaymentResponse resp = service.create(req);
+    @PostMapping(consumes = { MediaType.APPLICATION_JSON_VALUE, MediaType.MULTIPART_FORM_DATA_VALUE })
+    public ResponseEntity<PurPurchasePaymentResponse> create(
+            @RequestPart("request") @Valid PurPurchasePaymentRequest req,
+            @RequestPart(value = "attachments", required = false) MultipartFile[] attachments) {
+        PurPurchasePaymentResponse resp = service.create(req, attachments);
         return ResponseEntity.status(HttpStatus.CREATED).body(resp);
     }
 
@@ -39,6 +41,11 @@ public class PurPurchasePaymentController {
         return service.list(p);
     }
 
+    @GetMapping("/unpaid-invoices")
+    public ResponseEntity<List<PurPurchaseInvoiceResponse>> getUnpaidInvoices(@RequestParam Long supplierId) {
+        return ResponseEntity.ok(service.getUnpaidInvoices(supplierId));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<PurPurchasePaymentResponse> getById(@PathVariable Long id) {
         return ResponseEntity.ok(service.getById(id));
@@ -46,8 +53,9 @@ public class PurPurchasePaymentController {
 
     @PutMapping("/{id}")
     public ResponseEntity<PurPurchasePaymentResponse> update(@PathVariable Long id,
-            @Valid @RequestBody PurPurchasePaymentRequest req) {
-        return ResponseEntity.ok(service.update(id, req));
+            @RequestPart("request") @Valid PurPurchasePaymentRequest req,
+            @RequestPart(value = "attachments", required = false) MultipartFile[] attachments) {
+        return ResponseEntity.ok(service.update(id, req, attachments));
     }
 
     @DeleteMapping("/{id}")

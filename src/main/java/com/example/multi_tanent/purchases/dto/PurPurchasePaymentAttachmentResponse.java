@@ -14,4 +14,5 @@ public class PurPurchasePaymentAttachmentResponse {
     private String filePath;
     private String uploadedBy;
     private LocalDateTime uploadedAt;
+    private String url;
 }

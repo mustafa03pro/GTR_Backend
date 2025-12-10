@@ -8,7 +8,11 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class PurPurchaseOrderItemResponse {
     private Long id;
     private Integer lineNumber;
@@ -32,5 +36,5 @@ public class PurPurchaseOrderItemResponse {
     private Boolean taxExempt;
     private BigDecimal taxPercent;
     private BigDecimal lineDiscount;
+    private BigDecimal discountPercent;
 }
-

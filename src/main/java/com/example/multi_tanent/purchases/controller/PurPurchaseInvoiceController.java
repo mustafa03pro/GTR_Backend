@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.*;
 import org.springframework.http.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -17,9 +18,11 @@ public class PurPurchaseInvoiceController {
 
     private final PurPurchaseInvoiceService service;
 
-    @PostMapping
-    public ResponseEntity<PurPurchaseInvoiceResponse> create(@Valid @RequestBody PurPurchaseInvoiceRequest req) {
-        PurPurchaseInvoiceResponse resp = service.create(req);
+    @PostMapping(consumes = { MediaType.APPLICATION_JSON_VALUE, MediaType.MULTIPART_FORM_DATA_VALUE })
+    public ResponseEntity<PurPurchaseInvoiceResponse> create(
+            @RequestPart("request") @Valid PurPurchaseInvoiceRequest req,
+            @RequestPart(value = "attachments", required = false) MultipartFile[] attachments) {
+        PurPurchaseInvoiceResponse resp = service.create(req, attachments);
         return ResponseEntity.status(HttpStatus.CREATED).body(resp);
     }
 
@@ -47,8 +50,9 @@ public class PurPurchaseInvoiceController {
 
     @PutMapping("/{id}")
     public ResponseEntity<PurPurchaseInvoiceResponse> update(@PathVariable Long id,
-            @Valid @RequestBody PurPurchaseInvoiceRequest req) {
-        return ResponseEntity.ok(service.update(id, req));
+            @RequestPart("request") @Valid PurPurchaseInvoiceRequest req,
+            @RequestPart(value = "attachments", required = false) MultipartFile[] attachments) {
+        return ResponseEntity.ok(service.update(id, req, attachments));
     }
 
     @DeleteMapping("/{id}")

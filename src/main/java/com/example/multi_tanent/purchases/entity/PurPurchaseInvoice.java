@@ -1,9 +1,5 @@
 package com.example.multi_tanent.purchases.entity;
 
-
-
-
-
 import org.hibernate.annotations.OrderBy;
 
 import com.example.multi_tanent.spersusers.enitity.BaseCustomer;
@@ -34,9 +30,11 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import com.example.multi_tanent.purchases.entity.PurPurchasePaymentAllocation;
 
 @Entity
-@Setter@Getter
+@Setter
+@Getter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -72,7 +70,10 @@ public class PurPurchaseInvoice {
     @Column(name = "due_date")
     private LocalDate dueDate;
 
-    /** Bill Type: Without Discount / With Discount At Item Level / With Discount At Bill Order Level */
+    /**
+     * Bill Type: Without Discount / With Discount At Item Level / With Discount At
+     * Bill Order Level
+     */
     @Column(name = "bill_type", length = 50)
     private String billType;
 
@@ -112,9 +113,12 @@ public class PurPurchaseInvoice {
     @OneToMany(mappedBy = "purchaseInvoice", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<PurPurchaseInvoiceAttachment> attachments = new ArrayList<>();
 
+    @OneToMany(mappedBy = "purchaseInvoice", fetch = FetchType.LAZY)
+    private List<PurPurchasePaymentAllocation> paymentAllocations = new ArrayList<>();
+
     /** bill lines */
     @OneToMany(mappedBy = "purchaseInvoice", cascade = CascadeType.ALL, orphanRemoval = true)
-    //@OrderBy("lineNumber ASC")
+    // @OrderBy("lineNumber ASC")
     private List<PurPurchaseInvoiceItem> lines = new ArrayList<>();
 
     @Column(name = "created_by", length = 100)
@@ -123,20 +127,26 @@ public class PurPurchaseInvoice {
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 
+    @Column(name = "template", length = 100)
+    private String template;
+
     // convenience helpers
     public void addLine(PurPurchaseInvoiceItem line) {
         line.setPurchaseInvoice(this);
         lines.add(line);
     }
+
     public void removeLine(PurPurchaseInvoiceItem line) {
         lines.remove(line);
         line.setPurchaseInvoice(null);
     }
-    public void addAttachment(PurPurchaseInvoiceAttachment a){
+
+    public void addAttachment(PurPurchaseInvoiceAttachment a) {
         a.setPurchaseInvoice(this);
         attachments.add(a);
     }
-    public void removeAttachment(PurPurchaseInvoiceAttachment a){
+
+    public void removeAttachment(PurPurchaseInvoiceAttachment a) {
         attachments.remove(a);
         a.setPurchaseInvoice(null);
     }
@@ -145,13 +155,16 @@ public class PurPurchaseInvoice {
 
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof PurPurchaseInvoice)) return false;
+        if (this == o)
+            return true;
+        if (!(o instanceof PurPurchaseInvoice))
+            return false;
         PurPurchaseInvoice that = (PurPurchaseInvoice) o;
         return id != null && id.equals(that.id);
     }
+
     @Override
     public int hashCode() {
         return Objects.hashCode(id);
-     }
+    }
 }

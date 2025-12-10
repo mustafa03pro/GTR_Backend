@@ -10,7 +10,11 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class PurPurchaseOrderItemRequest {
     @NotNull
     private Integer lineNumber;
@@ -23,7 +27,8 @@ public class PurPurchaseOrderItemRequest {
 
     private String description;
 
-    @NotNull @DecimalMin("0.000001")
+    @NotNull
+    @DecimalMin("0.000001")
     private BigDecimal quantity;
 
     private Long unitId;
@@ -33,4 +38,5 @@ public class PurPurchaseOrderItemRequest {
     private Boolean taxExempt;
     private BigDecimal taxPercent;
     private BigDecimal lineDiscount;
+    private BigDecimal discountPercent;
 }

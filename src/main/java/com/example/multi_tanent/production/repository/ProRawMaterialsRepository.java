@@ -12,8 +12,14 @@ import java.util.Optional;
 @Repository
 public interface ProRawMaterialsRepository extends JpaRepository<ProRawMaterials, Long> {
     Page<ProRawMaterials> findByTenantId(Long tenantId, Pageable pageable);
+
     List<ProRawMaterials> findByTenantId(Long tenantId);
+
+    List<ProRawMaterials> findByTenantIdAndSubCategoryId(Long tenantId, Long subCategoryId);
+
     Optional<ProRawMaterials> findByTenantIdAndId(Long tenantId, Long id);
+
     boolean existsByTenantIdAndItemCodeIgnoreCase(Long tenantId, String itemCode);
+
     Optional<ProRawMaterials> findByTenantIdAndItemCodeIgnoreCase(Long tenantId, String itemCode);
 }

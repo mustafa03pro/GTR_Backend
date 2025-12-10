@@ -343,6 +343,7 @@ import com.example.multi_tanent.spersusers.enitity.BaseCustomer;
 import com.example.multi_tanent.spersusers.enitity.Tenant;
 import com.example.multi_tanent.spersusers.repository.PartyRepository;
 import com.example.multi_tanent.spersusers.repository.TenantRepository;
+import com.example.multi_tanent.tenant.service.FileStorageService;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
@@ -350,6 +351,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import org.springframework.web.multipart.MultipartFile;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -367,6 +370,7 @@ public class PurPurchaseInvoiceService {
     private final ProTaxRepository taxRepo;
     private final ProCategoryRepository categoryRepo;
     private final ProSubCategoryRepository subCategoryRepo;
+    private final FileStorageService fileStorageService;
 
     private Tenant currentTenant() {
         String key = TenantContext.getTenantId();
@@ -374,7 +378,7 @@ public class PurPurchaseInvoiceService {
                 .orElseThrow(() -> new IllegalStateException("Tenant not resolved for key: " + key));
     }
 
-    public PurPurchaseInvoiceResponse create(PurPurchaseInvoiceRequest req) {
+    public PurPurchaseInvoiceResponse create(PurPurchaseInvoiceRequest req, MultipartFile[] files) {
         Tenant t = currentTenant();
 
         PurPurchaseInvoice inv = new PurPurchaseInvoice();
@@ -386,6 +390,7 @@ public class PurPurchaseInvoiceService {
         inv.setBillType(req.getBillType());
         inv.setGrossNetEnabled(Optional.ofNullable(req.getGrossNetEnabled()).orElse(Boolean.FALSE));
         inv.setNotes(req.getNotes());
+        inv.setTemplate(req.getTemplate());
         inv.setCreatedBy(req.getCreatedBy());
         inv.setCreatedAt(LocalDateTime.now());
         inv.setTenant(t);
@@ -406,17 +411,23 @@ public class PurPurchaseInvoiceService {
             inv.setLines(new ArrayList<>());
         }
 
-        if (req.getAttachments() != null && !req.getAttachments().isEmpty()) {
-            List<PurPurchaseInvoiceAttachment> atts = req.getAttachments().stream().map(ar -> {
+        // Handle new file uploads
+        if (files != null && files.length > 0) {
+            String subDir = "purchase_invoices"; // Folder to store invoice attachments
+            for (MultipartFile file : files) {
+                if (file.isEmpty())
+                    continue;
+
+                String relativePath = fileStorageService.storeFile(file, subDir, true);
+
                 PurPurchaseInvoiceAttachment a = new PurPurchaseInvoiceAttachment();
-                a.setFileName(ar.getFileName());
-                a.setFilePath(ar.getFilePath());
-                a.setUploadedBy(ar.getUploadedBy());
-                a.setUploadedAt(ar.getUploadedAt());
+                a.setFileName(file.getOriginalFilename());
+                a.setFilePath(relativePath);
+                a.setUploadedBy(req.getCreatedBy()); // Or from security context
+                a.setUploadedAt(LocalDateTime.now());
                 a.setPurchaseInvoice(inv);
-                return a;
-            }).collect(Collectors.toCollection(ArrayList::new));
-            inv.setAttachments(atts);
+                inv.addAttachment(a);
+            }
         } else {
             inv.setAttachments(new ArrayList<>());
         }
@@ -441,7 +452,7 @@ public class PurPurchaseInvoiceService {
         return toResponse(inv);
     }
 
-    public PurPurchaseInvoiceResponse update(Long id, PurPurchaseInvoiceRequest req) {
+    public PurPurchaseInvoiceResponse update(Long id, PurPurchaseInvoiceRequest req, MultipartFile[] files) {
         Tenant t = currentTenant();
         PurPurchaseInvoice inv = repo.findByIdAndTenantId(id, t.getId())
                 .orElseThrow(() -> new EntityNotFoundException("Purchase invoice not found: " + id));
@@ -462,6 +473,8 @@ public class PurPurchaseInvoiceService {
             inv.setGrossNetEnabled(req.getGrossNetEnabled());
         if (req.getNotes() != null)
             inv.setNotes(req.getNotes());
+        if (req.getTemplate() != null)
+            inv.setTemplate(req.getTemplate());
         if (req.getCreatedBy() != null)
             inv.setCreatedBy(req.getCreatedBy());
 
@@ -475,29 +488,76 @@ public class PurPurchaseInvoiceService {
 
         // replace lines if provided
         if (req.getLines() != null) {
-            // Clear existing lines correctly to trigger orphan removal
-            inv.getLines().forEach(line -> line.setPurchaseInvoice(null));
-            inv.getLines().clear();
+            List<PurPurchaseInvoiceItemRequest> newLines = req.getLines();
+            List<PurPurchaseInvoiceItem> currentLines = inv.getLines();
 
-            List<PurPurchaseInvoiceItem> lines = req.getLines().stream()
-                    .map(this::mapLineRequest)
-                    .peek(li -> li.setPurchaseInvoice(inv))
-                    .collect(Collectors.toCollection(ArrayList::new));
-            inv.setLines(lines);
+            int reqSize = newLines.size();
+            int currSize = currentLines.size();
+
+            // Update existing ones (reuse entities)
+            for (int i = 0; i < Math.min(reqSize, currSize); i++) {
+                PurPurchaseInvoiceItem existing = currentLines.get(i);
+                PurPurchaseInvoiceItemRequest requestLine = newLines.get(i);
+                updateLineItem(existing, requestLine);
+            }
+
+            // Add new ones
+            if (reqSize > currSize) {
+                for (int i = currSize; i < reqSize; i++) {
+                    PurPurchaseInvoiceItemRequest requestLine = newLines.get(i);
+                    PurPurchaseInvoiceItem newItem = mapLineRequest(requestLine);
+                    newItem.setPurchaseInvoice(inv);
+                    currentLines.add(newItem);
+                }
+            }
+            // Remove extra ones
+            else if (currSize > reqSize) {
+                // Remove from the end
+                List<PurPurchaseInvoiceItem> toRemove = new ArrayList<>(currentLines.subList(reqSize, currSize));
+                currentLines.removeAll(toRemove);
+                // Orphan removal handles the deletion
+            }
         }
 
-        // replace attachments if provided
-        if (req.getAttachments() != null) {
-            // Clear existing attachments correctly to trigger orphan removal
-            inv.getAttachments().forEach(att -> att.setPurchaseInvoice(null));
+        // Handle attachments on update
+        if (req.getAttachments() != null || (files != null && files.length > 0)) {
+            // ... (keep existing attachment logic or simplify if needed)
+            // Existing logic seems okay for attachments as they don't have the same unique
+            // constraint blockers usually
+            // unless fileName is unique.
+            // But let's keep the existing attachment block logic for now, verifying it
+            // matches context.
             inv.getAttachments().clear();
 
-            List<PurPurchaseInvoiceAttachment> atts = req.getAttachments().stream().map(ar -> {
-                PurPurchaseInvoiceAttachment a = new PurPurchaseInvoiceAttachment();
-                a.setPurchaseInvoice(inv);
-                return a;
-            }).collect(Collectors.toCollection(ArrayList::new));
-            inv.setAttachments(atts);
+            // Re-add attachments that client sent back (existing ones to keep)
+            if (req.getAttachments() != null) {
+                for (PurPurchaseInvoiceAttachmentRequest ar : req.getAttachments()) {
+                    if (ar.getFilePath() != null && !ar.getFilePath().isEmpty()) {
+                        PurPurchaseInvoiceAttachment a = new PurPurchaseInvoiceAttachment();
+                        a.setFileName(ar.getFileName());
+                        a.setFilePath(ar.getFilePath());
+                        a.setUploadedAt(ar.getUploadedAt());
+                        a.setUploadedBy(ar.getUploadedBy());
+                        inv.addAttachment(a);
+                    }
+                }
+            }
+
+            // Add any newly uploaded files
+            if (files != null && files.length > 0) {
+                String subDir = "purchase_invoices";
+                for (MultipartFile file : files) {
+                    if (file.isEmpty())
+                        continue;
+                    String relativePath = fileStorageService.storeFile(file, subDir, true);
+                    PurPurchaseInvoiceAttachment a = new PurPurchaseInvoiceAttachment();
+                    a.setFileName(file.getOriginalFilename());
+                    a.setFilePath(relativePath);
+                    a.setUploadedAt(LocalDateTime.now());
+                    a.setUploadedBy(req.getCreatedBy());
+                    inv.addAttachment(a);
+                }
+            }
         }
 
         computeTotals(inv);
@@ -514,6 +574,55 @@ public class PurPurchaseInvoiceService {
 
     /* ---------- helpers ---------- */
 
+    private void updateLineItem(PurPurchaseInvoiceItem existing, PurPurchaseInvoiceItemRequest requestLine) {
+        existing.setLineNumber(requestLine.getLineNumber());
+        existing.setDescription(requestLine.getDescription());
+        existing.setQuantityGross(requestLine.getQuantityGross());
+        existing.setQuantityNet(requestLine.getQuantityNet());
+        existing.setRate(requestLine.getRate());
+        existing.setAmount(requestLine.getAmount());
+        existing.setTaxPercent(requestLine.getTaxPercent());
+        existing.setLineDiscount(Optional.ofNullable(requestLine.getLineDiscount()).orElse(BigDecimal.ZERO));
+        existing.setDiscountPercent(requestLine.getDiscountPercent());
+
+        if (requestLine.getItemId() != null) {
+            existing.setItem(rawMaterialRepo.findById(requestLine.getItemId())
+                    .orElseThrow(() -> new EntityNotFoundException("Item not found: " + requestLine.getItemId())));
+        } else {
+            existing.setItem(null);
+        }
+
+        if (requestLine.getUnitId() != null) {
+            existing.setUnit(unitRepo.findById(requestLine.getUnitId())
+                    .orElseThrow(() -> new EntityNotFoundException("Unit not found: " + requestLine.getUnitId())));
+        } else {
+            existing.setUnit(null);
+        }
+
+        if (requestLine.getCategoryId() != null) {
+            existing.setCategory(categoryRepo.findById(requestLine.getCategoryId())
+                    .orElseThrow(
+                            () -> new EntityNotFoundException("Category not found: " + requestLine.getCategoryId())));
+        } else {
+            existing.setCategory(null);
+        }
+
+        if (requestLine.getSubCategoryId() != null) {
+            existing.setSubCategory(subCategoryRepo.findById(requestLine.getSubCategoryId())
+                    .orElseThrow(() -> new EntityNotFoundException(
+                            "SubCategory not found: " + requestLine.getSubCategoryId())));
+        } else {
+            existing.setSubCategory(null);
+        }
+
+        if (requestLine.getTaxId() != null) {
+            existing.setTax(taxRepo.findById(requestLine.getTaxId())
+                    .orElseThrow(() -> new EntityNotFoundException("Tax not found: " + requestLine.getTaxId())));
+        } else {
+            existing.setTax(null);
+        }
+    }
+
     private PurPurchaseInvoiceItem mapLineRequest(PurPurchaseInvoiceItemRequest r) {
         PurPurchaseInvoiceItem li = new PurPurchaseInvoiceItem();
         li.setLineNumber(r.getLineNumber());
@@ -523,7 +632,9 @@ public class PurPurchaseInvoiceService {
         li.setRate(r.getRate());
         li.setAmount(r.getAmount());
         li.setTaxPercent(r.getTaxPercent());
+        li.setTaxPercent(r.getTaxPercent());
         li.setLineDiscount(Optional.ofNullable(r.getLineDiscount()).orElse(BigDecimal.ZERO));
+        li.setDiscountPercent(r.getDiscountPercent());
 
         if (r.getCategoryId() != null) {
             ProCategory cat = categoryRepo.findById(r.getCategoryId())
@@ -570,7 +681,7 @@ public class PurPurchaseInvoiceService {
 
             if (taxPercent.compareTo(BigDecimal.ZERO) > 0) {
                 BigDecimal taxValue = amount.multiply(taxPercent).divide(BigDecimal.valueOf(100), 4,
-                        BigDecimal.ROUND_HALF_UP);
+                        RoundingMode.HALF_UP);
                 totalTax = totalTax.add(taxValue);
             }
         }
@@ -597,6 +708,7 @@ public class PurPurchaseInvoiceService {
                 .billType(inv.getBillType())
                 .grossNetEnabled(inv.getGrossNetEnabled())
                 .notes(inv.getNotes())
+                .template(inv.getTemplate())
                 .createdBy(inv.getCreatedBy())
                 .createdAt(inv.getCreatedAt())
                 .subTotal(inv.getSubTotal())
@@ -639,6 +751,7 @@ public class PurPurchaseInvoiceService {
                             .taxName(tax != null ? tax.getCode() : null)
                             .taxPercent(li.getTaxPercent())
                             .lineDiscount(li.getLineDiscount())
+                            .discountPercent(li.getDiscountPercent())
                             .build();
                 }).collect(Collectors.toList());
         rb.lines(lines);
@@ -651,6 +764,7 @@ public class PurPurchaseInvoiceService {
                         .filePath(a.getFilePath())
                         .uploadedBy(a.getUploadedBy())
                         .uploadedAt(a.getUploadedAt())
+                        .url(fileStorageService.buildPublicUrl(a.getFilePath()))
                         .build())
                 .collect(Collectors.toList());
         rb.attachments(atts);

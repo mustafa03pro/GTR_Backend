@@ -7,7 +7,11 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
-@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class PurPurchaseInvoiceRequest {
     private String billLedger;
     private Long supplierId;
@@ -28,6 +32,8 @@ public class PurPurchaseInvoiceRequest {
     // lines and attachments
     private List<PurPurchaseInvoiceItemRequest> lines;
     private List<PurPurchaseInvoiceAttachmentRequest> attachments;
+
+    private String template;
 
     private String createdBy;
 }

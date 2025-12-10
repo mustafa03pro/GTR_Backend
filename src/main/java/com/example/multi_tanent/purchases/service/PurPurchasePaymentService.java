@@ -11,6 +11,7 @@ import com.example.multi_tanent.spersusers.enitity.Tenant;
 import com.example.multi_tanent.spersusers.repository.PartyRepository;
 import com.example.multi_tanent.spersusers.repository.TenantRepository;
 import com.example.multi_tanent.purchases.entity.PurPurchaseInvoice;
+import com.example.multi_tanent.tenant.service.FileStorageService;
 import com.example.multi_tanent.purchases.repository.PurPurchaseInvoiceRepository; // for invoice lookup
 
 import jakarta.persistence.EntityNotFoundException;
@@ -19,9 +20,11 @@ import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.springframework.web.multipart.MultipartFile;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.function.Function;
 import java.math.BigDecimal;
 
 @Service
@@ -35,6 +38,7 @@ public class PurPurchasePaymentService {
     private final TenantRepository tenantRepo;
     private final PartyRepository partyRepo; // supplier repo
     private final PurPurchaseInvoiceRepository invoiceRepo;
+    private final FileStorageService fileStorageService;
 
     private Tenant currentTenant() {
         String key = TenantContext.getTenantId();
@@ -42,7 +46,7 @@ public class PurPurchasePaymentService {
                 .orElseThrow(() -> new IllegalStateException("Tenant not resolved for key: " + key));
     }
 
-    public PurPurchasePaymentResponse create(PurPurchasePaymentRequest req) {
+    public PurPurchasePaymentResponse create(PurPurchasePaymentRequest req, MultipartFile[] files) {
         Tenant t = currentTenant();
 
         PurPurchasePayment p = new PurPurchasePayment();
@@ -78,17 +82,20 @@ public class PurPurchasePaymentService {
             }
         }
 
-        // attachments
-        p.setAttachments(new ArrayList<>());
-        if (req.getAttachments() != null) {
-            for (PurPurchasePaymentAttachmentRequest ar : req.getAttachments()) {
-                PurPurchasePaymentAttachment att = new PurPurchasePaymentAttachment();
-                att.setFileName(ar.getFileName());
-                att.setFilePath(ar.getFilePath());
-                att.setUploadedBy(ar.getUploadedBy());
-                att.setUploadedAt(ar.getUploadedAt());
-                att.setPurchasePayment(p);
-                p.getAttachments().add(att);
+        // Handle new file uploads
+        if (files != null && files.length > 0) {
+            String subDir = "purchase_payments"; // Folder to store payment attachments
+            for (MultipartFile file : files) {
+                if (file.isEmpty())
+                    continue;
+
+                String relativePath = fileStorageService.storeFile(file, subDir, true);
+                PurPurchasePaymentAttachment a = new PurPurchasePaymentAttachment();
+                a.setFileName(file.getOriginalFilename());
+                a.setFilePath(relativePath);
+                a.setUploadedBy(req.getCreatedBy());
+                a.setUploadedAt(LocalDateTime.now());
+                p.addAttachment(a);
             }
         }
 
@@ -113,7 +120,47 @@ public class PurPurchasePaymentService {
         return toResponse(p);
     }
 
-    public PurPurchasePaymentResponse update(Long id, PurPurchasePaymentRequest req) {
+    @Transactional(readOnly = true)
+    public List<PurPurchaseInvoiceResponse> getUnpaidInvoices(Long supplierId) {
+        Tenant t = currentTenant();
+        List<PurPurchaseInvoice> invoices = invoiceRepo.findUnpaidInvoices(supplierId, t.getId());
+
+        return invoices.stream().map(inv -> {
+            BigDecimal paid = Optional.ofNullable(inv.getPaymentAllocations())
+                    .orElse(Collections.emptyList())
+                    .stream()
+                    .map(a -> Optional.ofNullable(a.getAllocatedAmount()).orElse(BigDecimal.ZERO))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+            BigDecimal net = Optional.ofNullable(inv.getNetTotal()).orElse(BigDecimal.ZERO);
+            BigDecimal balance = net.subtract(paid);
+
+            // Map manually or use a helper if available, but we need to inject the extra
+            // fields
+            PurPurchaseInvoiceResponse resp = mapInvoiceToResponse(inv);
+            resp.setPaidAmount(paid);
+            resp.setBalance(balance);
+            return resp;
+        }).collect(Collectors.toList());
+    }
+
+    // Helper to map invoice to response (can be moved to InvoiceService or
+    // duplicated here for decoupling)
+    private PurPurchaseInvoiceResponse mapInvoiceToResponse(PurPurchaseInvoice inv) {
+        return PurPurchaseInvoiceResponse.builder()
+                .id(inv.getId())
+                .supplierId(inv.getSupplier() != null ? inv.getSupplier().getId() : null)
+                .supplierName(inv.getSupplier() != null ? inv.getSupplier().getCompanyName() : null)
+                .billNumber(inv.getBillNumber())
+                .orderNumber(inv.getOrderNumber())
+                .billDate(inv.getBillDate())
+                .dueDate(inv.getDueDate())
+                .netTotal(inv.getNetTotal())
+                // derived fields can be set by caller
+                .build();
+    }
+
+    public PurPurchasePaymentResponse update(Long id, PurPurchasePaymentRequest req, MultipartFile[] files) {
         Tenant t = currentTenant();
         PurPurchasePayment p = repo.findByIdAndTenantId(id, t.getId())
                 .orElseThrow(() -> new EntityNotFoundException("Purchase payment not found: " + id));
@@ -152,31 +199,76 @@ public class PurPurchasePaymentService {
 
         // Replace allocations if provided
         if (req.getAllocations() != null) {
-            // clear existing allocations (or keep behavior of merge based on your needs)
-            p.getAllocations().clear();
-            for (PurPurchasePaymentAllocationRequest ar : req.getAllocations()) {
-                PurPurchaseInvoice inv = invoiceRepo.findById(ar.getInvoiceId())
-                        .orElseThrow(() -> new EntityNotFoundException("Invoice not found: " + ar.getInvoiceId()));
+            // Smart merge to avoid constraint violation (delete-insert ordering issues)
+            // 1. Map request items by Invoice ID
+            Map<Long, PurPurchasePaymentAllocationRequest> incomingMap = req.getAllocations().stream()
+                    .collect(Collectors.toMap(PurPurchasePaymentAllocationRequest::getInvoiceId, Function.identity(),
+                            (a, b) -> a));
+
+            // 2. Update existing items and remove orphans
+            Iterator<PurPurchasePaymentAllocation> iterator = p.getAllocations().iterator();
+            while (iterator.hasNext()) {
+                PurPurchasePaymentAllocation existing = iterator.next();
+                Long invId = existing.getPurchaseInvoice().getId();
+
+                if (incomingMap.containsKey(invId)) {
+                    // Update
+                    PurPurchasePaymentAllocationRequest r = incomingMap.get(invId);
+                    existing.setAllocatedAmount(r.getAllocatedAmount());
+                    existing.setAllocationNote(r.getAllocationNote());
+                    incomingMap.remove(invId); // Handled
+                } else {
+                    // Remove orphan
+                    iterator.remove();
+                    existing.setPurchasePayment(null);
+                }
+            }
+
+            // 3. Add new items (remaining in incomingMap)
+            for (PurPurchasePaymentAllocationRequest r : incomingMap.values()) {
+                PurPurchaseInvoice inv = invoiceRepo.findById(r.getInvoiceId())
+                        .orElseThrow(() -> new EntityNotFoundException("Invoice not found: " + r.getInvoiceId()));
                 PurPurchasePaymentAllocation a = new PurPurchasePaymentAllocation();
                 a.setPurchaseInvoice(inv);
-                a.setAllocatedAmount(ar.getAllocatedAmount());
-                a.setAllocationNote(ar.getAllocationNote());
-                a.setPurchasePayment(p);
+                a.setAllocatedAmount(r.getAllocatedAmount());
+                a.setAllocationNote(r.getAllocationNote());
+                a.setPurchasePayment(p); // Set parent
                 p.getAllocations().add(a);
             }
         }
 
-        // Replace attachments if provided
-        if (req.getAttachments() != null) {
+        // Handle attachments on update
+        if (req.getAttachments() != null || (files != null && files.length > 0)) {
             p.getAttachments().clear();
-            for (PurPurchasePaymentAttachmentRequest ar : req.getAttachments()) {
-                PurPurchasePaymentAttachment att = new PurPurchasePaymentAttachment();
-                att.setFileName(ar.getFileName());
-                att.setFilePath(ar.getFilePath());
-                att.setUploadedBy(ar.getUploadedBy());
-                att.setUploadedAt(ar.getUploadedAt());
-                att.setPurchasePayment(p);
-                p.getAttachments().add(att);
+
+            // Re-add attachments that client sent back (existing ones to keep)
+            if (req.getAttachments() != null) {
+                for (PurPurchasePaymentAttachmentRequest ar : req.getAttachments()) {
+                    if (ar.getFilePath() != null && !ar.getFilePath().isEmpty()) {
+                        PurPurchasePaymentAttachment a = new PurPurchasePaymentAttachment();
+                        a.setFileName(ar.getFileName());
+                        a.setFilePath(ar.getFilePath());
+                        a.setUploadedAt(ar.getUploadedAt());
+                        a.setUploadedBy(ar.getUploadedBy());
+                        p.addAttachment(a);
+                    }
+                }
+            }
+
+            // Add any newly uploaded files
+            if (files != null && files.length > 0) {
+                String subDir = "purchase_payments";
+                for (MultipartFile file : files) {
+                    if (file.isEmpty())
+                        continue;
+                    String relativePath = fileStorageService.storeFile(file, subDir, true);
+                    PurPurchasePaymentAttachment a = new PurPurchasePaymentAttachment();
+                    a.setFileName(file.getOriginalFilename());
+                    a.setFilePath(relativePath);
+                    a.setUploadedAt(LocalDateTime.now());
+                    a.setUploadedBy(req.getCreatedBy());
+                    p.addAttachment(a);
+                }
             }
         }
 
@@ -259,6 +351,7 @@ public class PurPurchasePaymentService {
                         .filePath(a.getFilePath())
                         .uploadedBy(a.getUploadedBy())
                         .uploadedAt(a.getUploadedAt())
+                        .url(fileStorageService.buildPublicUrl(a.getFilePath()))
                         .build())
                 .collect(Collectors.toList());
         rb.attachments(atts);

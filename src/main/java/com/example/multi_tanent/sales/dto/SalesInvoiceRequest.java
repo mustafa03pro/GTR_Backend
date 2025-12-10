@@ -1,25 +1,42 @@
 package com.example.multi_tanent.sales.dto;
 
-import com.example.multi_tanent.sales.enums.DocumentStatus;
-import com.example.multi_tanent.sales.enums.InvoiceType;
-import lombok.Builder;
+import com.example.multi_tanent.sales.enums.SalesStatus;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
 @Data
-@Builder
 public class SalesInvoiceRequest {
-    private String number;
-    private LocalDate date;
-    private LocalDate dueDate;
+    private String invoiceLedger;
+    private LocalDate invoiceDate;
     private Long customerId;
-    private String currency;
-    private DocumentStatus status;
-    private InvoiceType type;
+    private String reference;
+    private String orderNumber;
+    private LocalDate dueDate;
+    private LocalDate dateOfSupply;
+    private Long salespersonId;
+
+    // New fields
+    private Boolean enableGrossNetWeight;
+    private String delayReason;
+    private BigDecimal amountReceived;
+    private BigDecimal balanceDue;
+
+    private List<SalesInvoiceItemRequest> items;
+
+    // Totals
+    private BigDecimal subTotal;
+    private BigDecimal totalDiscount;
+    private BigDecimal grossTotal;
+    private BigDecimal totalTax;
+    private BigDecimal otherCharges;
+    private BigDecimal netTotal;
+
+    private String termsAndConditions;
     private String notes;
-    private Long sourceSalesOrderId;
-    private List<SalesInvoiceLineRequest> lines;
-    private Long termAndConditionId;
+    private String template;
+    private String emailTo;
+    private SalesStatus status;
 }

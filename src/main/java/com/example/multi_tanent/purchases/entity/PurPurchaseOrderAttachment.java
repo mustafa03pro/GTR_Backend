@@ -23,8 +23,11 @@ import java.util.Objects;
  */
 @Entity
 @Table(name = "pur_purchase_order_attachment")
-@Setter@Getter@NoArgsConstructor
-@AllArgsConstructor@Builder
+@Setter
+@Getter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class PurPurchaseOrderAttachment {
 
     @Id
@@ -53,14 +56,16 @@ public class PurPurchaseOrderAttachment {
     // equals/hashCode
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof PurPurchaseOrderAttachment)) return false;
+        if (this == o)
+            return true;
+        if (!(o instanceof PurPurchaseOrderAttachment))
+            return false;
         PurPurchaseOrderAttachment that = (PurPurchaseOrderAttachment) o;
         return id != null && id.equals(that.id);
     }
+
     @Override
     public int hashCode() {
         return Objects.hashCode(id);
     }
 }
-

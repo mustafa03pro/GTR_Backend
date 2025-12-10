@@ -9,7 +9,11 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class PurPurchaseOrderResponse {
     private Long id;
 
@@ -38,9 +42,15 @@ public class PurPurchaseOrderResponse {
     private List<PurPurchaseOrderItemResponse> items;
     private List<PurPurchaseOrderAttachmentResponse> attachments;
     private Long tenantId;
+
+    private Long locationId;
+    private String locationName;
+    private String projectNumber;
+    private String deliverToType;
+    private Long deliverToId;
+    private String deliverToAddress;
+    private String template;
+    private String emailTo;
+    private String termsAndConditions;
+    private String notes;
 }
-
-
-
-
-

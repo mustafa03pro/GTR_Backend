@@ -97,15 +97,14 @@ public class SecurityConfig {
 
             // CRM Module Endpoints
             .requestMatchers("/api/crm/**").authenticated()
-
             .requestMatchers("/api/contacts/**").authenticated()
 
             // Sales Module Endpoints
             .requestMatchers("/api/sales/**").authenticated()
-            // Purchase Module Endpoints (handles both /purchase/** and /purchases/**)
-            .requestMatchers("/api/purchase/**", "/api/purchases/**").hasAnyRole("SUPER_ADMIN", "PURCHASE_ADMIN")
-            // production
-            .requestMatchers("/api/production/**").authenticated()
+            .requestMatchers("/api/sales/attachments/quotations/**").permitAll()
+            .requestMatchers("/api/sales/attachments/rental_quotations/**").permitAll()
+            .requestMatchers("/api/sales/attachments/rental-quotations/**").permitAll()
+            .requestMatchers("/api/sales/attachments/view").permitAll()
 
             .anyRequest().authenticated() // Secure all other API endpoints by default
         )

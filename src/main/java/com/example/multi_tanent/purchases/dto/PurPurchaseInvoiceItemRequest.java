@@ -6,7 +6,11 @@ import lombok.*;
 
 import java.math.BigDecimal;
 
-@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class PurPurchaseInvoiceItemRequest {
     @NotNull
     private Integer lineNumber;
@@ -32,4 +36,5 @@ public class PurPurchaseInvoiceItemRequest {
     private BigDecimal taxPercent;
 
     private BigDecimal lineDiscount;
+    private BigDecimal discountPercent;
 }

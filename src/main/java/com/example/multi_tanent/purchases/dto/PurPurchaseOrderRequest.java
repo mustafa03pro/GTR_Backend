@@ -23,6 +23,17 @@ public class PurPurchaseOrderRequest {
     private String poNumber;
     private String reference;
 
+    private Long locationId;
+    private String projectNumber;
+    private String deliverToType;
+    private Long deliverToId;
+    private String deliverToAddress;
+    private String template;
+    private String emailTo;
+
+    private String termsAndConditions;
+    private String notes;
+
     @NotNull
     private LocalDate date;
 
